@@ -1,44 +1,54 @@
 import Foundation
 
-struct Channel: Identifiable, Hashable {
-    let id = UUID()
+nonisolated struct Channel: Identifiable, Hashable, Sendable {
+    private static let vodExtensions: Set<String> = [
+        "mp4", "mkv", "avi", "mov", "flv", "wmv"
+    ]
+    nonisolated(unsafe) private static let episodePattern = /(?:S\d+E\d+|\sE\d+|Season\s*\d+)/.ignoresCase()
+
+    let id: UUID
     let name: String
     let logoURL: URL?
     let streamURL: URL
     let group: String
-    
-    var isLive: Bool {
-        // Check for common video extensions
+    let isLive: Bool
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        logoURL: URL?,
+        streamURL: URL,
+        group: String
+    ) {
+        self.id = id
+        self.name = name
+        self.logoURL = logoURL
+        self.streamURL = streamURL
+        self.group = group
+        self.isLive = Self.computeIsLive(name: name, streamURL: streamURL)
+    }
+
+    private static func computeIsLive(name: String, streamURL: URL) -> Bool {
         let ext = streamURL.pathExtension.lowercased()
-        if ["mp4", "mkv", "avi", "mov", "flv", "wmv"].contains(ext) {
+        if vodExtensions.contains(ext) {
             return false
         }
-        
-        // Check for Series/Episode patterns in the name
-        // e.g. "S01E01", "E01", "Season 1"
-        let patterns = [
-            "S\\d+E\\d+",      // S01E01
-            "\\sE\\d+",        // E01
-            "Season\\s*\\d+"   // Season 1
-        ]
-        
-        for pattern in patterns {
-            if name.range(of: pattern, options: .regularExpression) != nil {
-                return false
-            }
-        }
-        
-        return true
+        return name.firstMatch(of: episodePattern) == nil
     }
 }
 
-struct Category: Identifiable, Hashable {
+nonisolated struct Category: Identifiable, Hashable, Sendable {
     let id: UUID
     let name: String
     var channels: [Channel]
-    var groupedChannels: [ChannelItem]? // Cache for grouped channels
-    
-    init(id: UUID = UUID(), name: String, channels: [Channel], groupedChannels: [ChannelItem]? = nil) {
+    var groupedChannels: [ChannelItem]?
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        channels: [Channel],
+        groupedChannels: [ChannelItem]? = nil
+    ) {
         self.id = id
         self.name = name
         self.channels = channels
@@ -46,66 +56,112 @@ struct Category: Identifiable, Hashable {
     }
 }
 
-class M3UParser {
+nonisolated enum M3UParser {
     static func parse(content: String) -> [Category] {
         var categories: [String: [Channel]] = [:]
         var currentGroup = "Uncategorized"
         var currentLogo: URL?
         var currentName: String?
-        
-        let lines = content.components(separatedBy: .newlines)
-        
-        for line in lines {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var lineStart = content.startIndex
+        let endIndex = content.endIndex
+
+        while lineStart < endIndex {
+            var lineEnd = lineStart
+            while lineEnd < endIndex && !content[lineEnd].isNewline {
+                content.formIndex(after: &lineEnd)
+            }
+
+            let trimmed = trimWhitespace(content[lineStart..<lineEnd])
+
+            // Advance past all consecutive newline characters
+            lineStart = lineEnd
+            while lineStart < endIndex && content[lineStart].isNewline {
+                content.formIndex(after: &lineStart)
+            }
+
             if trimmed.isEmpty { continue }
-            
+
             if trimmed.hasPrefix("#EXTINF") {
-                // Parse metadata
-                // Example: #EXTINF:-1 tvg-logo="http://..." group-title="News",Channel Name
-                
-                // Extract group-title
-                if let groupRange = trimmed.range(of: "group-title=\"") {
-                    let substring = trimmed[groupRange.upperBound...]
-                    if let endQuote = substring.firstIndex(of: "\"") {
-                        currentGroup = String(substring[..<endQuote])
-                    }
-                } else {
+                currentGroup = extractAttribute("group-title", from: trimmed) ?? "Uncategorized"
+                if currentGroup.isEmpty {
                     currentGroup = "Uncategorized"
                 }
-                
-                // Extract logo
-                if let logoRange = trimmed.range(of: "tvg-logo=\"") {
-                    let substring = trimmed[logoRange.upperBound...]
-                    if let endQuote = substring.firstIndex(of: "\"") {
-                        let urlString = String(substring[..<endQuote])
-                        currentLogo = URL(string: urlString)
-                    }
+
+                if let logoString = extractAttribute("tvg-logo", from: trimmed), !logoString.isEmpty {
+                    currentLogo = URL(string: logoString)
                 } else {
                     currentLogo = nil
                 }
-                
-                // Extract name (after the last comma)
+
                 if let commaIndex = trimmed.lastIndex(of: ",") {
-                    currentName = String(trimmed[commaIndex...].dropFirst()).trimmingCharacters(in: .whitespaces)
+                    let afterComma = trimmed[trimmed.index(after: commaIndex)...]
+                    let nameSlice = trimWhitespace(afterComma)
+                    currentName = nameSlice.isEmpty ? "Unknown Channel" : String(nameSlice)
                 } else {
                     currentName = "Unknown Channel"
                 }
-                
             } else if !trimmed.hasPrefix("#") {
-                // This should be the URL
-                if let url = URL(string: trimmed), let name = currentName {
-                    let channel = Channel(name: name, logoURL: currentLogo, streamURL: url, group: currentGroup)
+                if let name = currentName, let url = URL(string: String(trimmed)) {
+                    let channel = Channel(
+                        name: name,
+                        logoURL: currentLogo,
+                        streamURL: url,
+                        group: currentGroup
+                    )
                     categories[currentGroup, default: []].append(channel)
                 }
-                
-                // Reset for next entry
+
                 currentName = nil
                 currentLogo = nil
                 currentGroup = "Uncategorized"
             }
         }
-        
-        return categories.map { Category(name: $0.key, channels: $0.value) }
-            .sorted { $0.name < $1.name }
+
+        return categories
+            .map { Category(name: $0.key, channels: $0.value) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private static func trimWhitespace(_ slice: Substring) -> Substring {
+        var start = slice.startIndex
+        var end = slice.endIndex
+
+        while start < end && slice[start].isWhitespace {
+            slice.formIndex(after: &start)
+        }
+        while end > start {
+            let prev = slice.index(before: end)
+            if slice[prev].isWhitespace {
+                end = prev
+            } else {
+                break
+            }
+        }
+        return slice[start..<end]
+    }
+
+    private static func extractAttribute(_ attribute: String, from line: Substring) -> String? {
+        let key = "\(attribute)="
+        guard let keyRange = line.range(of: key, options: .caseInsensitive) else {
+            return nil
+        }
+
+        let remainder = line[keyRange.upperBound...]
+        guard let firstChar = remainder.first else {
+            return nil
+        }
+
+        if firstChar == "\"" || firstChar == "'" {
+            let afterQuote = remainder.dropFirst()
+            guard let closingQuote = afterQuote.firstIndex(of: firstChar) else {
+                return nil
+            }
+            return String(afterQuote[..<closingQuote])
+        } else {
+            // Unquoted value terminated by space or comma
+            let end = remainder.firstIndex(where: { $0.isWhitespace || $0 == "," }) ?? remainder.endIndex
+            return String(remainder[..<end])
+        }
     }
 }

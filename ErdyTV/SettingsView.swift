@@ -1,11 +1,11 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @ObservedObject var playlistManager: PlaylistManager
+    let playlistManager: PlaylistManager
     @AppStorage("showChannelIcons") private var showChannelIcons = true
     @AppStorage("enableChannelGrouping") private var enableChannelGrouping = true
     @AppStorage("networkCaching") private var networkCaching = 1500
-    
+
     var body: some View {
         TabView {
             Form {
@@ -13,7 +13,7 @@ struct SettingsView: View {
                     Toggle("Show Channel Icons", isOn: $showChannelIcons)
                     Toggle("Enable Channel Grouping", isOn: $enableChannelGrouping)
                 }
-                
+
                 Section("Playback") {
                     Picker("Buffering Duration", selection: $networkCaching) {
                         Text("300 ms (Standard)").tag(300)
@@ -29,25 +29,35 @@ struct SettingsView: View {
                 Label("General", systemImage: "gear")
             }
             .padding()
-            
+
             VStack {
-                if playlistManager.blockedURLs.isEmpty {
+                if playlistManager.blockedChannels.isEmpty {
                     Text("No blocked channels")
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .padding()
                 } else {
                     List {
-                        ForEach(Array(playlistManager.blockedURLs), id: \.self) { url in
+                        ForEach(playlistManager.blockedChannels) { blocked in
                             HStack {
-                                Text(url)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(blocked.name)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+
+                                    if blocked.name != blocked.url {
+                                        Text(blocked.url)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                    }
+                                }
                                 Spacer()
                                 Button {
-                                    playlistManager.unblockChannel(url: url)
+                                    playlistManager.unblockChannel(url: blocked.url)
                                 } label: {
                                     Image(systemName: "minus.circle.fill")
-                                        .foregroundColor(.red)
+                                        .foregroundStyle(.red)
                                 }
                                 .buttonStyle(.plain)
                             }

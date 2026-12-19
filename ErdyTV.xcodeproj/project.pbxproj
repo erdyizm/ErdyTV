@@ -10,11 +10,27 @@
 		EA4EB7602ED28E5A005E06EB /* VLC in Frameworks */ = {isa = PBXBuildFile; productRef = EA4EB75F2ED28E5A005E06EB /* VLC */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		EA2376B230D70AEB00943911 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EA2EB5992ED279AD00FEB76E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EA2EB5A02ED279AD00FEB76E;
+			remoteInfo = ErdyTV;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		EA2376AE30D70AEB00943911 /* ErdyTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ErdyTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EA2EB5A12ED279AD00FEB76E /* ErdyTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ErdyTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		EA2376AF30D70AEB00943911 /* ErdyTVTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ErdyTVTests;
+			sourceTree = "<group>";
+		};
 		EA2EB5A32ED279AD00FEB76E /* ErdyTV */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ErdyTV;
@@ -23,6 +39,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		EA2376AB30D70AEB00943911 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EA2EB59E2ED279AD00FEB76E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -38,6 +61,7 @@
 			isa = PBXGroup;
 			children = (
 				EA2EB5A32ED279AD00FEB76E /* ErdyTV */,
+				EA2376AF30D70AEB00943911 /* ErdyTVTests */,
 				EA2EB5A22ED279AD00FEB76E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				EA2EB5A12ED279AD00FEB76E /* ErdyTV.app */,
+				EA2376AE30D70AEB00943911 /* ErdyTVTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -53,6 +78,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		EA2376AD30D70AEB00943911 /* ErdyTVTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EA2376B630D70AEB00943911 /* Build configuration list for PBXNativeTarget "ErdyTVTests" */;
+			buildPhases = (
+				EA2376AA30D70AEB00943911 /* Sources */,
+				EA2376AB30D70AEB00943911 /* Frameworks */,
+				EA2376AC30D70AEB00943911 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EA2376B330D70AEB00943911 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				EA2376AF30D70AEB00943911 /* ErdyTVTests */,
+			);
+			name = ErdyTVTests;
+			packageProductDependencies = (
+			);
+			productName = ErdyTVTests;
+			productReference = EA2376AE30D70AEB00943911 /* ErdyTVTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		EA2EB5A02ED279AD00FEB76E /* ErdyTV */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = EA2EB5AC2ED279AE00FEB76E /* Build configuration list for PBXNativeTarget "ErdyTV" */;
@@ -83,9 +131,13 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2600;
+				LastSwiftUpdateCheck = 2730;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
+					EA2376AD30D70AEB00943911 = {
+						CreatedOnToolsVersion = 27.3;
+						TestTargetID = EA2EB5A02ED279AD00FEB76E;
+					};
 					EA2EB5A02ED279AD00FEB76E = {
 						CreatedOnToolsVersion = 26.0.1;
 					};
@@ -109,11 +161,19 @@
 			projectRoot = "";
 			targets = (
 				EA2EB5A02ED279AD00FEB76E /* ErdyTV */,
+				EA2376AD30D70AEB00943911 /* ErdyTVTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		EA2376AC30D70AEB00943911 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EA2EB59F2ED279AD00FEB76E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -124,6 +184,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		EA2376AA30D70AEB00943911 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EA2EB59D2ED279AD00FEB76E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -133,7 +200,65 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		EA2376B330D70AEB00943911 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EA2EB5A02ED279AD00FEB76E /* ErdyTV */;
+			targetProxy = EA2376B230D70AEB00943911 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		EA2376B430D70AEB00943911 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.3;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = erdy.ErdyTVTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ErdyTV.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ErdyTV";
+				XROS_DEPLOYMENT_TARGET = 27.3;
+			};
+			name = Debug;
+		};
+		EA2376B530D70AEB00943911 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.3;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = erdy.ErdyTVTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ErdyTV.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ErdyTV";
+				XROS_DEPLOYMENT_TARGET = 27.3;
+			};
+			name = Release;
+		};
 		EA2EB5AA2ED279AE00FEB76E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -319,6 +444,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		EA2376B630D70AEB00943911 /* Build configuration list for PBXNativeTarget "ErdyTVTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EA2376B430D70AEB00943911 /* Debug */,
+				EA2376B530D70AEB00943911 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		EA2EB59C2ED279AD00FEB76E /* Build configuration list for PBXProject "ErdyTV" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

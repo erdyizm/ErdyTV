@@ -1,17 +1,42 @@
 import SwiftUI
 
+nonisolated private struct DisplayedCategory: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let name: String
+    let items: [ChannelItem]
+}
+
+nonisolated private struct SidebarFilterInputs: Equatable, Sendable {
+    let categories: [Category]
+    let visibleCategories: Set<String>
+    let searchText: String
+    let sortAscending: Bool
+    let enableChannelGrouping: Bool
+}
+
 struct SidebarView: View {
-    @ObservedObject var playlistManager: PlaylistManager
+    let playlistManager: PlaylistManager
     @Binding var selectedChannel: Channel?
     @Binding var expandedCategories: Set<UUID>
     @State private var searchText = ""
+    @State private var previousSearchText = ""
     @State private var showingFilterSheet = false
     @State private var sortAscending = true
+    @State private var displayedCategories: [DisplayedCategory] = []
     @AppStorage("showChannelIcons") private var showChannelIcons = true
     @AppStorage("enableChannelGrouping") private var enableChannelGrouping = true
-    
-    // Group expansion state
+
     @State private var expandedGroups: Set<String> = []
+
+    private var filterInputs: SidebarFilterInputs {
+        SidebarFilterInputs(
+            categories: playlistManager.categories,
+            visibleCategories: playlistManager.visibleCategories,
+            searchText: searchText,
+            sortAscending: sortAscending,
+            enableChannelGrouping: enableChannelGrouping
+        )
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,15 +44,18 @@ struct SidebarView: View {
             HStack {
                 HStack {
                     Image(systemName: "magnifyingglass")
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     TextField("Search", text: $searchText)
                         .textFieldStyle(.plain)
                 }
                 .padding(6)
                 .background(Color(nsColor: .controlBackgroundColor))
-                .cornerRadius(8)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.2), lineWidth: 1))
-                
+                .clipShape(.rect(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.secondary.opacity(0.2), lineWidth: 1)
+                )
+
                 Button {
                     withAnimation {
                         sortAscending.toggle()
@@ -38,7 +66,7 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 4)
-                
+
                 Button {
                     showingFilterSheet = true
                 } label: {
@@ -49,12 +77,12 @@ struct SidebarView: View {
             }
             .padding(10)
             .background(Color(nsColor: .windowBackgroundColor))
-            
+
             Divider()
-            
+
             ZStack {
                 List(selection: $selectedChannel) {
-                    ForEach(filteredCategories) { category in
+                    ForEach(displayedCategories) { category in
                         DisclosureGroup(
                             isExpanded: Binding(
                                 get: { expandedCategories.contains(category.id) },
@@ -68,7 +96,7 @@ struct SidebarView: View {
                             )
                         ) {
                             ChannelListView(
-                                items: itemsForCategory(category),
+                                items: category.items,
                                 selectedChannel: $selectedChannel,
                                 expandedGroups: $expandedGroups,
                                 playlistManager: playlistManager,
@@ -82,18 +110,18 @@ struct SidebarView: View {
                     }
                 }
                 .listStyle(.sidebar)
-                
+
                 if playlistManager.isLoading {
                     Color(nsColor: .windowBackgroundColor)
                         .opacity(0.8)
                         .ignoresSafeArea()
-                    
+
                     VStack {
                         ProgressView()
                             .scaleEffect(1.5)
                         Text("Loading Channels...")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .padding(.top, 8)
                     }
                 }
@@ -102,8 +130,21 @@ struct SidebarView: View {
         .sheet(isPresented: $showingFilterSheet) {
             CategoryFilterView(playlistManager: playlistManager)
         }
-        .onChange(of: selectedChannel) { newChannel in
-            // Auto-expand the category containing the selected channel
+        .task(id: filterInputs) {
+            let inputs = filterInputs
+            let searchChanged = inputs.searchText != previousSearchText
+            previousSearchText = inputs.searchText
+
+            if searchChanged && !inputs.searchText.isEmpty {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled else { return }
+            }
+
+            let computed = await Self.computeDisplayedCategories(from: inputs)
+            guard !Task.isCancelled else { return }
+            displayedCategories = computed
+        }
+        .onChange(of: selectedChannel) { _, newChannel in
             if let channel = newChannel,
                let category = playlistManager.categories.first(where: { cat in
                    cat.channels.contains(where: { $0.id == channel.id })
@@ -112,51 +153,68 @@ struct SidebarView: View {
             }
         }
     }
-    
-    var filteredCategories: [Category] {
-        var cats = playlistManager.categories
-        
-        // Filter by visible categories
-        cats = cats.filter { playlistManager.visibleCategories.contains($0.name) }
-        
-        // Optimization: If no search and default sort (A-Z), return as is to use cached groups
-        if searchText.isEmpty && sortAscending {
-            return cats
+
+    private static func computeDisplayedCategories(
+        from inputs: SidebarFilterInputs
+    ) async -> [DisplayedCategory] {
+        let visibleCats = inputs.categories.filter {
+            inputs.visibleCategories.contains($0.name)
         }
-        
-        // Filter by search text
-        if searchText.count >= 2 {
-            cats = cats.map { category in
-                let filteredChannels = category.channels.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
-                return Category(id: category.id, name: category.name, channels: filteredChannels)
-            }.filter { !$0.channels.isEmpty }
-        }
-        
-        // Sort channels within categories
-        cats = cats.map { category in
-            let sortedChannels = category.channels.sorted {
-                if sortAscending {
-                    return $0.name < $1.name
+
+        let trimmedQuery = inputs.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isSearching = trimmedQuery.count >= 2
+
+        // Fast path: default A–Z sort with no active search uses pre-cached groups directly
+        if !isSearching && inputs.sortAscending {
+            return visibleCats.map { category in
+                let items: [ChannelItem]
+                if inputs.enableChannelGrouping {
+                    items = category.groupedChannels ?? ChannelGrouper.groupChannels(category.channels)
                 } else {
-                    return $0.name > $1.name
+                    items = category.channels.map(ChannelItem.channel)
                 }
+                return DisplayedCategory(id: category.id, name: category.name, items: items)
             }
-            return Category(id: category.id, name: category.name, channels: sortedChannels)
         }
-        
-        return cats
-    }
-    
-    func itemsForCategory(_ category: Category) -> [ChannelItem] {
-        if enableChannelGrouping {
-            if let cached = category.groupedChannels {
-                return cached
-            } else {
-                return ChannelGrouper.groupChannels(category.channels)
+
+        // Background path: filter, sort, and regroup off the main actor
+        let sortAsc = inputs.sortAscending
+        let groupEnabled = inputs.enableChannelGrouping
+
+        return await Task.detached(priority: .userInitiated) {
+            var results: [DisplayedCategory] = []
+            results.reserveCapacity(visibleCats.count)
+
+            for category in visibleCats {
+                if Task.isCancelled { return [] }
+
+                let matchingChannels: [Channel]
+                if isSearching {
+                    matchingChannels = category.channels.filter {
+                        $0.name.localizedCaseInsensitiveContains(trimmedQuery)
+                    }
+                    if matchingChannels.isEmpty { continue }
+                } else {
+                    matchingChannels = category.channels
+                }
+
+                let items: [ChannelItem]
+                if groupEnabled {
+                    items = ChannelGrouper.groupChannels(matchingChannels, sortAscending: sortAsc)
+                } else {
+                    let sorted = matchingChannels.sorted {
+                        sortAsc ? ($0.name < $1.name) : ($0.name > $1.name)
+                    }
+                    items = sorted.map(ChannelItem.channel)
+                }
+
+                results.append(
+                    DisplayedCategory(id: category.id, name: category.name, items: items)
+                )
             }
-        } else {
-            return category.channels.map { ChannelItem.channel($0) }
-        }
+
+            return results
+        }.value
     }
 }
 
@@ -164,14 +222,14 @@ struct ChannelListView: View {
     let items: [ChannelItem]
     @Binding var selectedChannel: Channel?
     @Binding var expandedGroups: Set<String>
-    @ObservedObject var playlistManager: PlaylistManager
+    let playlistManager: PlaylistManager
     let showChannelIcons: Bool
-    
+
     var body: some View {
         ForEach(items) { item in
             switch item {
             case .channel(let channel):
-                ChannelRow(channel: channel, selectedChannel: selectedChannel, showIcon: showChannelIcons)
+                ChannelRow(channel: channel, showIcon: showChannelIcons)
                     .tag(channel)
                     .contextMenu {
                         Button {
@@ -179,17 +237,17 @@ struct ChannelListView: View {
                         } label: {
                             Label("Play", systemImage: "play.fill")
                         }
-                        
+
                         Divider()
-                        
+
                         Button(role: .destructive) {
                             playlistManager.blockChannel(channel)
                         } label: {
                             Label("Remove Channel", systemImage: "trash")
                         }
                     }
-                
-            case .group(let id, let name, let subItems):
+
+            case .group(let id, let name, let subItems, let channelCount):
                 DisclosureGroup(
                     isExpanded: Binding(
                         get: { expandedGroups.contains(id) },
@@ -212,74 +270,55 @@ struct ChannelListView: View {
                 } label: {
                     HStack {
                         Image(systemName: "folder")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text(name)
                             .font(.subheadline)
                         Spacer()
-                        Text("\(countChannels(in: subItems))")
+                        Text("\(channelCount)")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .padding(.horizontal, 6)
                             .background(Color.secondary.opacity(0.2))
-                            .cornerRadius(4)
+                            .clipShape(.rect(cornerRadius: 4))
                     }
                     .padding(.vertical, 2)
                 }
             }
         }
     }
-    
-    func countChannels(in items: [ChannelItem]) -> Int {
-        var count = 0
-        for item in items {
-            switch item {
-            case .channel:
-                count += 1
-            case .group(_, _, let subItems):
-                count += countChannels(in: subItems)
-            }
-        }
-        return count
-    }
 }
 
 struct ChannelRow: View {
     let channel: Channel
-    let selectedChannel: Channel?
     let showIcon: Bool
-    
+
     var body: some View {
-        NavigationLink(value: channel) {
-            HStack {
-                if showIcon {
-                    if let logo = channel.logoURL {
-                        AsyncImageView(url: logo)
-                            .frame(width: 30, height: 30)
-                            .cornerRadius(4)
-                    } else {
-                        Image(systemName: "tv")
-                            .frame(width: 30, height: 30)
-                    }
+        HStack {
+            if showIcon {
+                if let logo = channel.logoURL {
+                    AsyncImageView(url: logo)
+                        .frame(width: 30, height: 30)
+                        .clipShape(.rect(cornerRadius: 4))
+                } else {
+                    Image(systemName: "tv")
+                        .frame(width: 30, height: 30)
                 }
-                
-                Text(channel.name)
-                    .lineLimit(1)
-                Spacer()
             }
-            .padding(.vertical, 4)
-            .padding(.horizontal, 8)
-            .background(selectedChannel?.id == channel.id ? Color.accentColor.opacity(0.2) : Color.clear)
-            .cornerRadius(8)
+
+            Text(channel.name)
+                .lineLimit(1)
+            Spacer()
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
     }
 }
 
 struct CategoryFilterView: View {
-    @ObservedObject var playlistManager: PlaylistManager
-    @Environment(\.dismiss) var dismiss
+    let playlistManager: PlaylistManager
+    @Environment(\.dismiss) private var dismiss
     @State private var isEditMode = false
-    
+
     var body: some View {
         NavigationStack {
             List {
@@ -287,12 +326,15 @@ struct CategoryFilterView: View {
                     HStack {
                         if isEditMode {
                             Image(systemName: "line.3.horizontal")
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
-                        Toggle(category.name, isOn: Binding(
-                            get: { playlistManager.visibleCategories.contains(category.name) },
-                            set: { _ in playlistManager.toggleCategoryVisibility(category.name) }
-                        ))
+                        Toggle(
+                            category.name,
+                            isOn: Binding(
+                                get: { playlistManager.visibleCategories.contains(category.name) },
+                                set: { _ in playlistManager.toggleCategoryVisibility(category.name) }
+                            )
+                        )
                     }
                 }
                 .onMove { source, destination in

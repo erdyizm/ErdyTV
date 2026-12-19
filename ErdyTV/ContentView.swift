@@ -8,8 +8,8 @@
 import SwiftUI
 
 struct ContentView: View {
-    @ObservedObject var playlistManager: PlaylistManager
-    
+    let playlistManager: PlaylistManager
+
     var body: some View {
         Group {
             if playlistManager.savedURL != nil {
@@ -19,8 +19,8 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 800, minHeight: 600)
-        .onAppear {
-            playlistManager.loadPlaylist()
+        .task(id: playlistManager.savedURL) {
+            await playlistManager.reloadPlaylist()
         }
     }
 }

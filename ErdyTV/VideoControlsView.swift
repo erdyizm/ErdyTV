@@ -1,36 +1,48 @@
+import Foundation
 import SwiftUI
 
 struct VideoControlsView: View {
-    @ObservedObject var viewModel: PlayerViewModel
-    
+    private static let timeFormatter: DateComponentsFormatter = {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.hour, .minute, .second]
+        formatter.unitsStyle = .positional
+        formatter.zeroFormattingBehavior = .pad
+        return formatter
+    }()
+
+    let viewModel: PlayerViewModel
+
     var body: some View {
         VStack {
             Spacer()
-            
+
             VStack(spacing: 12) {
                 // Timeline
                 if !viewModel.isLive {
                     VStack(spacing: 4) {
-                        Slider(value: Binding(
-                            get: { viewModel.currentTime },
-                            set: { viewModel.seek(to: $0) }
-                        ), in: 0...max(viewModel.duration, 1))
-                            .tint(.white)
-                        
+                        Slider(
+                            value: Binding(
+                                get: { viewModel.currentTime },
+                                set: { viewModel.seek(to: $0) }
+                            ),
+                            in: 0...max(viewModel.duration, 1)
+                        )
+                        .tint(.white)
+
                         HStack {
                             Text(formatTime(viewModel.currentTime))
                                 .font(.caption)
                                 .monospacedDigit()
-                            
+
                             Spacer()
-                            
+
                             Text(formatTime(viewModel.duration))
                                 .font(.caption)
                                 .monospacedDigit()
                         }
                     }
                 }
-                
+
                 // Controls
                 HStack(spacing: 40) {
                     if !viewModel.isLive {
@@ -42,7 +54,7 @@ struct VideoControlsView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    
+
                     Button {
                         viewModel.togglePlayPause()
                     } label: {
@@ -50,7 +62,7 @@ struct VideoControlsView: View {
                             .font(.system(size: 40))
                     }
                     .buttonStyle(.plain)
-                    
+
                     if !viewModel.isLive {
                         Button {
                             viewModel.skipForward()
@@ -60,7 +72,7 @@ struct VideoControlsView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    
+
                     Button {
                         viewModel.requestFullscreen()
                     } label: {
@@ -68,17 +80,20 @@ struct VideoControlsView: View {
                             .font(.title2)
                     }
                     .buttonStyle(.plain)
-                    
+
                     // Volume
                     HStack(spacing: 8) {
                         Image(systemName: "speaker.wave.2.fill")
                             .font(.caption)
-                            .foregroundColor(.white)
-                        
-                        Slider(value: Binding(
-                            get: { viewModel.volume },
-                            set: { viewModel.setVolume($0) }
-                        ), in: 0...1)
+                            .foregroundStyle(.white)
+
+                        Slider(
+                            value: Binding(
+                                get: { viewModel.volume },
+                                set: { viewModel.setVolume($0) }
+                            ),
+                            in: 0...1
+                        )
                         .frame(width: 80)
                         .tint(.white)
                     }
@@ -86,17 +101,13 @@ struct VideoControlsView: View {
             }
             .padding()
             .background(Color.black.opacity(0.4))
-            .cornerRadius(16)
+            .clipShape(.rect(cornerRadius: 16))
             .padding(.bottom, 40)
             .padding(.horizontal, 60)
         }
     }
-    
+
     private func formatTime(_ seconds: Double) -> String {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.hour, .minute, .second]
-        formatter.unitsStyle = .positional
-        formatter.zeroFormattingBehavior = .pad
-        return formatter.string(from: TimeInterval(seconds)) ?? "00:00"
+        Self.timeFormatter.string(from: TimeInterval(seconds)) ?? "00:00"
     }
 }
